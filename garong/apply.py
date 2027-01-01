@@ -419,3 +419,166 @@ SP.write_text(txt, encoding='utf-8')
 sub(G, 'rename { nxRelease ?', 'rename { true ? "DBSZ-Garong-Beta.apk" : nxRelease ?')
 
 print('DBSZ Garong Beta: selesai')
+
+# 19. Tampilan baru (6 bahasa, video, latar, skala layar), resolusi, hemat RAM
+PR = J / 'Prefs.java'
+sub(PR, '"960x540", "848x480"},', '"960x540", "848x480", "640x360"},')
+sub(PR, '"Phone 480p (848x480)"},', '"Phone 480p (848x480)", "Phone 360p (640x360)"},')
+sub(PR, '"540p", "480p"};', '"540p", "480p", "360p"};')
+sub(pathlib.Path('games/010035F022078000/game.tsv'), 'ue_texture_pool\t1000', 'ue_texture_pool\t600')
+
+(M / 'assets/garong').mkdir(parents=True, exist_ok=True)
+for n in ('bg.jpg', 'video.mp4'):
+    if pathlib.Path('garong', n).exists():
+        (M / 'assets/garong' / n).write_bytes(pathlib.Path('garong', n).read_bytes())
+
+UIJ = r'''// kata: en, id, es, pt, ar, th
+    static final String[][] W = {
+        {"HOME","BERANDA","INICIO","INÍCIO","الرئيسية","หน้าแรก"},
+        {"GAME / SAVE","GAME / SAVE","JUEGO / PARTIDA","JOGO / SAVE","اللعبة / الحفظ","เกม / เซฟ"},
+        {"SETTINGS","PENGATURAN","AJUSTES","CONFIGURAÇÕES","الإعدادات","ตั้งค่า"},
+        {"ABOUT","TENTANG","ACERCA DE","SOBRE","حول","เกี่ยวกับ"},
+        {"RESOLUTION","RESOLUSI","RESOLUCIÓN","RESOLUÇÃO","الدقة","ความละเอียด"},
+        {"FPS LIMIT","BATAS FPS","LÍMITE FPS","LIMITE FPS","حد الإطارات","จำกัด FPS"},
+        {"PLAY","MAIN","JUGAR","JOGAR","العب","เล่น"},
+        {"ADD GAME","TAMBAH GAME","AÑADIR JUEGO","ADICIONAR JOGO","إضافة لعبة","เพิ่มเกม"},
+        {"BUILD FOLDER","FOLDER BUILD","CARPETA BUILD","PASTA BUILD","مجلد البناء","โฟลเดอร์ Build"},
+        {"BACK UP SAVE","BACKUP SAVE","COPIAR PARTIDA","BACKUP DO SAVE","نسخ الحفظ","สำรองเซฟ"},
+        {"RESTORE SAVE","PULIHKAN SAVE","RESTAURAR PARTIDA","RESTAURAR SAVE","استعادة الحفظ","กู้คืนเซฟ"},
+        {"IMPORT SHADER","IMPOR SHADER","IMPORTAR SHADER","IMPORTAR SHADER","استيراد الشيدر","นำเข้าเชดเดอร์"},
+        {"EXPORT SHADER","EKSPOR SHADER","EXPORTAR SHADER","EXPORTAR SHADER","تصدير الشيدر","ส่งออกเชดเดอร์"},
+        {"TOUCH BUTTONS","TOMBOL LAYAR","BOTONES TÁCTILES","BOTÕES NA TELA","أزرار اللمس","ปุ่มบนจอ"},
+        {"GPU DRIVER","DRIVER GPU","DRIVER GPU","DRIVER GPU","تعريف GPU","ไดรเวอร์ GPU"},
+        {"FILE ACCESS","AKSES FILE","ACCESO A ARCHIVOS","ACESSO A ARQUIVOS","الوصول للملفات","สิทธิ์ไฟล์"},
+        {"SOUND","SUARA","SONIDO","SOM","الصوت","เสียง"},
+        {"OFF","MATI","NO","DESLIGADO","إيقاف","ปิด"}};
+    static final String[] FLAGS = {"🇬🇧 EN","🇮🇩 ID","🇪🇸 ES","🇧🇷 BR","🇸🇦 AR","🇹🇭 TH"};
+    private android.media.MediaPlayer mp;
+    private int videoAt;
+
+    private String t(int i) { return W[i][Prefs.of(this).getInt("garong_lang", 0)]; }
+
+    private void stopVideo() {
+        if (mp == null) return;
+        videoAt = mp.getCurrentPosition();
+        mp.release();
+        mp = null;
+    }
+
+    @Override protected void onPause() { stopVideo(); super.onPause(); }
+
+    private void volume() {
+        float v = Prefs.of(this).getBoolean("garong_sound", false) ? 1f : 0f;
+        if (mp != null) mp.setVolume(v, v);
+    }
+
+    private void video(LinearLayout in) {
+        try { getAssets().openFd("garong/video.mp4").close(); } catch (java.io.IOException e) { return; }
+        android.view.TextureView tv = new android.view.TextureView(this);
+        tv.setSurfaceTextureListener(new android.view.TextureView.SurfaceTextureListener() {
+            public void onSurfaceTextureAvailable(android.graphics.SurfaceTexture s, int w, int h) {
+                stopVideo();
+                try (android.content.res.AssetFileDescriptor f = getAssets().openFd("garong/video.mp4")) {
+                    mp = new android.media.MediaPlayer();
+                    mp.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength());
+                    mp.setSurface(new android.view.Surface(s));
+                    mp.setLooping(true);
+                    mp.setOnPreparedListener(p -> { volume(); p.seekTo(videoAt); p.start(); });
+                    mp.prepareAsync();
+                } catch (java.io.IOException e) { android.util.Log.w("garong", "video: " + e); }
+            }
+            public void onSurfaceTextureSizeChanged(android.graphics.SurfaceTexture s, int w, int h) {}
+            public boolean onSurfaceTextureDestroyed(android.graphics.SurfaceTexture s) { stopVideo(); return true; }
+            public void onSurfaceTextureUpdated(android.graphics.SurfaceTexture s) {}
+        });
+        in.addView(tv, new LinearLayout.LayoutParams(-1, dp(124)));
+        boolean on = Prefs.of(this).getBoolean("garong_sound", false);
+        button(in, (on ? "🔊 " : "🔇 ") + t(16), SLATE, on, () -> { Prefs.of(this).edit().putBoolean("garong_sound", !on).apply(); draw(); });
+    }
+
+    private void draw() {
+        stopVideo();
+        if (!Prefs.of(this).getBoolean("garong_first", false)) {   // awal yang ringan untuk G99 / RAM 6 GB
+            Prefs.gameWindow(this, ID, "640x360");
+            Prefs.fpsCap(this, ID, Integer.valueOf(30));
+            Prefs.of(this).edit().putBoolean("garong_first", true).apply();
+        }
+        LinearLayout root = new LinearLayout(this);
+        root.setPadding(dp(10), dp(8), dp(10), dp(8));
+
+        LinearLayout nav = column(root, 2.2f);
+        button(nav, t(0), ORANGE, tab == 0, () -> { tab = 0; draw(); });
+        button(nav, t(1), SLATE, tab == 1, () -> { tab = 1; draw(); });
+        button(nav, t(2), SLATE, tab == 2, () -> { tab = 2; draw(); });
+        button(nav, t(3), SLATE, false, () -> new AlertDialog.Builder(this).setTitle(t(3))
+                .setMessage("DBSZ Garong Beta - Garong Orange (unofficial, 2027).\n\nPeanuts Native (igawa6), Banana Native (Wick3dPhant0m).\nGPL-3.0-or-later; NOTICE.\ngithub.com/redmi6kerja-code/peanuts-native")
+                .setPositiveButton("OK", null).show());
+
+        LinearLayout mid = column(root, 5);
+        TextView title = text("DBSZ BETA", 30, ORANGE[0]);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD_ITALIC);
+        title.setShadowLayer(1, dp(2), dp(3), RED[2]);
+        mid.addView(title);
+        mid.addView(text("Garong Orange", 12, WHITE));
+        if (tab == 0) {
+            String win = Prefs.gameWindow(this, ID);
+            LinearLayout res = card(mid, t(4));
+            String[][] sizes = {{"360p", "640x360"}, {"480p", "848x480"}, {"720p", "1280x720"}, {"1080p", "1920x1080"}};
+            for (String[] s : sizes) button(res, s[0], SLATE, s[1].equals(win), () -> { Prefs.gameWindow(this, ID, s[1]); draw(); });
+            int cap = Prefs.of(this).getInt(Prefs.gameKey("fps_cap", ID), 0);
+            LinearLayout fps = card(mid, t(5));
+            for (int f : new int[]{30, 60}) button(fps, f + " FPS", SLATE, cap == f, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(f)); draw(); });
+            String key = Prefs.gameKey("fg_choice", ID);
+            int fg = Prefs.of(this).getInt(key, 0);
+            LinearLayout gen = card(mid, "FRAME GEN (≤120)");
+            button(gen, t(17), SLATE, fg == 0, () -> { Prefs.of(this).edit().putInt(key, 0).apply(); draw(); });
+            button(gen, "ZeroFG", SLATE, fg == 1, () -> { Prefs.of(this).edit().putInt(key, 1).apply(); draw(); });
+        } else if (tab == 1) {
+            String[] act = {"add", "build", "save_backup", "save_restore", "import", "export"};
+            for (int i = 0; i < act.length; i++) { String a = act[i]; button(mid, t(7 + i), SLATE, false, () -> main(a)); }
+        } else {
+            button(mid, t(13), SLATE, false, () -> startActivity(new Intent(this, TouchPage.class)));
+            button(mid, t(14), SLATE, false, () -> startActivity(new Intent(this, dev.peanuts.ui.DriverActivity.class)));
+            button(mid, t(15), SLATE, false, () -> startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    android.net.Uri.parse("package:" + getPackageName()))));
+            button(mid, "LOAD PROD.KEYS", SLATE, false, () -> main("keys"));
+            button(mid, "LOAD FIRMWARE", SLATE, false, () -> main("firmware"));
+        }
+
+        LinearLayout side = column(root, 3.4f);
+        LinearLayout lang = null;
+        for (int i = 0; i < FLAGS.length; i++) {
+            if (i % 3 == 0) { lang = new LinearLayout(this); side.addView(lang); }
+            int n = i;
+            button(lang, FLAGS[i], SLATE, Prefs.of(this).getInt("garong_lang", 0) == i, () -> { Prefs.of(this).edit().putInt("garong_lang", n).apply(); draw(); });
+        }
+        TextView play = button(side, "▶ " + t(6), ORANGE, false, () -> main("play"));
+        play.setTextSize(28);
+        video(side);
+
+        // satu rancangan 820x400 yang diperkecil/diperbesar mengikuti layar, jadi tidak terpotong
+        android.widget.FrameLayout outer = new android.widget.FrameLayout(this);
+        outer.setFitsSystemWindows(true);
+        outer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF0B2A6B, 0xFF071030, 0xFFB34700}));
+        try (java.io.InputStream in = getAssets().open("garong/bg.jpg")) {
+            android.widget.ImageView bg = new android.widget.ImageView(this);
+            bg.setImageBitmap(android.graphics.BitmapFactory.decodeStream(in));
+            bg.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            outer.addView(bg, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        } catch (java.io.IOException e) { }
+        outer.addView(root, new android.widget.FrameLayout.LayoutParams(dp(820), dp(400), Gravity.CENTER));
+        outer.addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> {
+            float k = Math.min((r - l - v.getPaddingLeft() - v.getPaddingRight()) / (float) dp(820),
+                    (b - top - v.getPaddingTop() - v.getPaddingBottom()) / (float) dp(400));
+            root.setScaleX(k);
+            root.setScaleY(k);
+        });
+        setContentView(outer);
+    }'''
+H = J / 'GarongHome.java'
+src = H.read_text(encoding='utf-8')
+src, n = re.subn(r'private void draw\(\) \{.*?setContentView\(root\);\s*\}', lambda m: UIJ, src, count=1, flags=re.S)
+if n != 1:
+    raise SystemExit('draw() tidak ditemukan')
+H.write_text(src, encoding='utf-8')
+print('Tampilan baru: selesai')
