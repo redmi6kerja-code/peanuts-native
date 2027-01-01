@@ -678,7 +678,7 @@ CARDS = '''            int res = Prefs.of(this).getInt("garong_res", 0);
             int cap = Prefs.of(this).getInt(Prefs.gameKey("fps_cap", ID), 60);
             LinearLayout fps = card(mid, t(5));
             button(fps, "60 FPS", SLATE, cap == 60, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(60)); draw(); });
-            button(fps, t(31), SLATE, cap == 0, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(0)); draw(); });
+            button(fps, t(30), SLATE, cap == 0, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(0)); draw(); });
             String key = Prefs.gameKey("fg_choice", ID);
             int fg = Prefs.of(this).getInt(key, 0);
             LinearLayout gen = card(mid, "FRAME GEN");
@@ -733,7 +733,7 @@ LOGIC = '''    private String chip() {
 sub(H, '    private void draw() {', LOGIC)
 sub(MA, 'else if (garong.equals("save_restore")) SaveUi.restoreList(this, g);',
         'else if (garong.equals("save_import")) SaveUi.importPick(this, g);')
-sub(MA, 'back.setText("KEMBALI KE BERANDA");', 'back.setText(KucingText.t(this, 32));')
+sub(MA, 'back.setText("KEMBALI KE BERANDA");', 'back.setText(KucingText.t(this, 31));')
 every(MA, '.setTitle("Add game: your dump is…")', '.setTitle(KucingText.t(this, 20))')
 sub(MA, '{"A folder (with base/, and updates/ if any)", "A .nup file, or an NSP Box .nsp file"}',
         '{KucingText.t(this, 21), KucingText.t(this, 22)}')
