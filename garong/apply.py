@@ -20,10 +20,10 @@ sub(J / 'Game.java', 'return out;',
 # 2. Judul di Beranda
 sub(J / 'MainActivity.java',
     '"Peanuts Native", dev.peanuts.update.Shown.version(Prefs.buildId())',
-    '"DBSZ Garong Beta", "Pembuat: Garong Orange"')
+    '"DBSZ Garong Beta", "Pembuat: Kucing Orange"')
 
 # 3. Kredit di halaman About
-credit = ('DBSZ Garong Beta oleh Garong Orange (versi modifikasi tidak resmi, 2027). '
+credit = ('DBSZ Garong Beta oleh Kucing Orange (versi modifikasi tidak resmi, 2027). '
           'Berbasis Peanuts Native (igawa6) dan Banana Native (Wick3dPhant0m). '
           'Lisensi GPL-3.0-or-later; komponen lain tercantum di NOTICE. '
           'Source: github.com/redmi6kerja-code/peanuts-native')
@@ -97,6 +97,7 @@ import java.util.List;
 public class GarongHome extends Activity {
     static final String ID = "010035F022078000";
     static final int WHITE = 0xFFFFFFFF, INK = 0xFF1A0E00, YELLOW = 0xFFFFD23F;
+    private int tab = 0;   // 0 Beranda, 1 Game / Save, 2 Pengaturan
     /* tiap warna: atas, bawah, sisi (ketebalan 3D) */
     static final int[] ORANGE = {0xFFFFA726, 0xFFF4511E, 0xFF8E2A00};
     static final int[] BLUE = {0xFF2F80FF, 0xFF1546C0, 0xFF08215F};
@@ -219,12 +220,11 @@ public class GarongHome extends Activity {
         root.setPadding(dp(12), dp(10), dp(12), dp(10));
 
         LinearLayout nav = column(root, 2.2f);
-        button(nav, "BERANDA", ORANGE, true, this::draw);
-        button(nav, "PENGATURAN", BLUE, false, () -> main("settings"));
-        button(nav, "GAME / SAVE", GREEN, false, () -> main(null));
-        button(nav, "SHADER (EKSPOR)", PURPLE, false, () -> main("export"));
+        button(nav, "BERANDA", ORANGE, tab == 0, () -> { tab = 0; draw(); });
+        button(nav, "GAME / SAVE", GREEN, tab == 1, () -> { tab = 1; draw(); });
+        button(nav, "PENGATURAN", BLUE, tab == 2, () -> { tab = 2; draw(); });
         button(nav, "TENTANG", SLATE, false, () -> new AlertDialog.Builder(this).setTitle("Tentang")
-                .setMessage("DBSZ Garong Beta, port oleh Garong Orange (tidak resmi, 2027).\n\nBerbasis Peanuts Native (igawa6) dan Banana Native (Wick3dPhant0m). Tampilan terinspirasi QuinaPort.\n\nGPL-3.0-or-later; lihat NOTICE.\nSource: github.com/redmi6kerja-code/peanuts-native")
+                .setMessage("DBSZ Garong Beta, port oleh Kucing Orange (tidak resmi, 2027).\n\nBerbasis Peanuts Native (igawa6) dan Banana Native (Wick3dPhant0m).\n\nGPL-3.0-or-later; lihat NOTICE.\nSource: github.com/redmi6kerja-code/peanuts-native")
                 .setPositiveButton("OK", null).show());
 
         LinearLayout mid = column(root, 5);
@@ -232,8 +232,9 @@ public class GarongHome extends Activity {
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD_ITALIC);
         title.setShadowLayer(1, dp(2), dp(3), RED[2]);
         mid.addView(title);
-        mid.addView(text("Pembuat: Garong Orange", 12, WHITE));
+        mid.addView(text("Pembuat: Kucing Orange", 12, WHITE));
 
+        if (tab == 0) {
         String win = Prefs.gameWindow(this, ID);
         LinearLayout res = card(mid, "RESOLUSI");
         String[][] sizes = {{"360p", "640x360"}, {"480p", "854x480"}, {"720p", "1280x720"}, {"1080p", "1920x1080"}};
@@ -246,6 +247,25 @@ public class GarongHome extends Activity {
         LinearLayout gen = card(mid, "FRAME GEN");
         button(gen, "MATI", SLATE, fg == 0, () -> { Prefs.of(this).edit().putInt(key, 0).apply(); draw(); });
         button(gen, "ZeroFG", SLATE, fg == 1, () -> { Prefs.of(this).edit().putInt(key, 1).apply(); draw(); });
+        } else if (tab == 1) {
+            LinearLayout a = card(mid, "GAME");
+            button(a, "TAMBAH GAME", GREEN, false, () -> main("add"));
+            button(a, "FOLDER BUILD", GREEN, false, () -> main("build"));
+            LinearLayout b = card(mid, "SAVE DATA");
+            button(b, "BACKUP SAVE", BLUE, false, () -> main("save_backup"));
+            button(b, "PULIHKAN / IMPOR", BLUE, false, () -> main("save_restore"));
+            LinearLayout c = card(mid, "SHADER");
+            button(c, "IMPOR SHADER", PURPLE, false, () -> main("import"));
+            button(c, "EKSPOR SHADER", PURPLE, false, () -> main("export"));
+        } else {
+            LinearLayout a = card(mid, "KONTROL");
+            button(a, "TOMBOL LAYAR", PURPLE, false, () -> startActivity(new Intent(this, TouchPage.class)));
+            LinearLayout b = card(mid, "GRAFIS");
+            button(b, "DRIVER GPU / IMPOR", GREEN, false, () -> startActivity(new Intent(this, dev.peanuts.ui.DriverActivity.class)));
+            LinearLayout c = card(mid, "IZIN");
+            button(c, "IZINKAN AKSES FILE", BLUE, false, () -> startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    android.net.Uri.parse("package:" + getPackageName()))));
+        }
 
         LinearLayout side = column(root, 3);
         TextView play = button(side, "\u25B6 MAIN", RED, false, () -> main("play"));
@@ -266,10 +286,17 @@ sub(J / 'MainActivity.java', 'String game = i.getStringExtra("game");',
     'String garong = i.getStringExtra("garong");\n'
     '        if (garong != null) {\n'
     '            i.removeExtra("garong");\n'
-    '            if (garong.equals("settings")) page(true);\n'
+    '            if (garong.equals("add")) addGame();\n'
+    '            else if (garong.equals("build")) dev.peanuts.ui.LibrarySettings.addBuildFolder(this);\n'
     '            else if (garong.equals("keys")) dev.peanuts.ui.LibrarySettings.pickFile(this, dev.peanuts.ui.LibrarySettings.REQ_KEYS, "Pilih prod.keys");\n'
     '            else if (garong.equals("firmware")) dev.peanuts.ui.LibrarySettings.pickFirmwareSource(this);\n'
-    '            else for (Game g : games) { if (garong.equals("play")) launch(g); else PackUi.exportPick(this, g); break; }\n'
+    '            else if (games.isEmpty()) { if (garong.equals("play")) addGame(); else error("Tambahkan game dulu lewat Game / Save."); }\n'
+    '            else { Game g = games.get(0);\n'
+    '                if (garong.equals("play")) launch(g);\n'
+    '                else if (garong.equals("save_backup")) SaveUi.backup(this, g);\n'
+    '                else if (garong.equals("save_restore")) SaveUi.restoreList(this, g);\n'
+    '                else if (garong.equals("import")) PackUi.importPick(this, g);\n'
+    '                else PackUi.exportPick(this, g); }\n'
     '            return;\n'
     '        }\n'
     '        String game = i.getStringExtra("game");')
@@ -320,5 +347,75 @@ if skin.exists():
     (M / 'assets/garong/DBSZ_SS.pnc').write_bytes(skin.read_bytes())
 else:
     print('PERINGATAN: garong/DBSZ_SS.pnc tidak ada, tombol bawaan tidak disertakan')
+
+# 14. Menu Peanuts (daftar game dan Settings) diganti layar sendiri
+import re as _re
+MA = J / 'MainActivity.java'
+HOMEPAGE = '''private void buildHome(LinearLayout content) {
+        overlayRow = null;
+        gameBox = null;
+        TextView t = new TextView(this);
+        t.setText("DBSZ GARONG BETA\\nPembuat: Kucing Orange");
+        t.setTextSize(22); t.setTextColor(0xFFFFA726); t.setGravity(Gravity.CENTER);
+        t.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD_ITALIC);
+        content.addView(t);
+        TextView back = new TextView(this);
+        back.setText("KEMBALI KE BERANDA");
+        back.setTextSize(18); back.setTextColor(0xFFFFFFFF); back.setGravity(Gravity.CENTER);
+        back.setPadding(dp(16), dp(16), dp(16), dp(16));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xFFF4511E); bg.setCornerRadius(dp(10)); bg.setStroke(dp(2), 0xFFFFFFFF);
+        back.setBackground(bg);
+        back.setOnClickListener(v -> finish());
+        Ui.add(content, back, 16);
+        Ondevice.attach(this, content, content.getChildCount());
+        fixGap(content, Ui.GAP);
+        refresh();
+    }
+
+    '''
+txt = MA.read_text(encoding='utf-8')
+txt, n = _re.subn(r'private void buildHome\(LinearLayout content\) \{.*?(?=/\*\* The Ondevice card is added)', lambda m: HOMEPAGE, txt, count=1, flags=_re.S)
+if n != 1:
+    raise SystemExit('buildHome tidak ditemukan')
+txt = txt.replace('gameSettings(g);\n                        dev.peanuts.ui.DriverActivity', 'dev.peanuts.ui.DriverActivity')
+MA.write_text(txt, encoding='utf-8')
+sub(MA, 'private void page(boolean settings) {', 'private void page(boolean settings) {\n        if (settings) { finish(); return; }')
+sub(LS, 'static void addBuildFolder(Activity a) {', 'public static void addBuildFolder(Activity a) {')
+
+# 15. Semua gambar kacang yang digambar kode -> ikon
+PA = UI / 'PeanutArt.java'
+sub(PA, 'final class PeanutArt {', 'public final class PeanutArt {\n    public static android.graphics.Bitmap logo;')
+sub(PA, 'float shellDrop, float dropTop, float dropBottom) {',
+    'float shellDrop, float dropTop, float dropBottom) {\n'
+    '        if (logo != null) {\n'
+    '            Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);\n'
+    '            p.setAlpha(Math.max(0, Math.min(255, alpha)));\n'
+    '            if (shellDrop < 1) c.drawBitmap(logo, null, new android.graphics.RectF(19, 20, 89, 90), p);\n'
+    '            return;\n'
+    '        }')
+sub(J / 'NxApp.java', 'super.onCreate();', 'super.onCreate();\n        dev.peanuts.ui.PeanutArt.logo = android.graphics.BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher);')
+
+# 16. Menu di dalam game
+STAR = ('<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">\n'
+        '    <path android:fillColor="#FFFFFFFF" android:pathData="M12,2L14.9,8.6L22,9.3L16.6,14L18.2,21L12,17.3L5.8,21L7.4,14L2,9.3L9.1,8.6Z"/>\n</vector>\n')
+for f in pathlib.Path('app/src').rglob('pi*_peanut*.xml'):
+    f.write_text(STAR, encoding='utf-8')
+sub(J / 'InGamePeanuts.java', 'static final String TAB = "Peanuts";', 'static final String TAB = "DBSZ";')
+IG = M / 'java/dev/peanuts/ingame'
+sub(IG / 'Rail.java', 'case "Peanuts": return "peanut";', 'case "DBSZ": return "peanut";')
+sub(IG / 'SessionCard.java', '"Peanuts Native"', '"DBSZ Garong Beta"')
+sub(IG / 'PeanutsTab.java', 'Pictures, Peanuts.', 'Pictures.')
+
+# 17. Lewati layar sambutan bawaan
+SP = UI / 'SetupPage.java'
+txt = SP.read_text(encoding='utf-8')
+txt, n = _re.subn(r'(static boolean needed\([^)]*\) \{)', r'\1\n        if (true) return false;', txt)
+if n < 1:
+    raise SystemExit('SetupPage.needed tidak ditemukan')
+SP.write_text(txt, encoding='utf-8')
+
+# 18. Nama file APK
+sub(G, 'rename { nxRelease ?', 'rename { true ? "DBSZ-Garong-Beta.apk" : nxRelease ?')
 
 print('DBSZ Garong Beta: selesai')
