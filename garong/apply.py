@@ -1,4 +1,4 @@
-# garong/apply.py — perubahan Port Garong Orange, tahap 1 (dijalankan saat build)
+# garong/apply.py — DBSZ Garong Beta (dijalankan saat build)
 # Dibuat untuk fork Peanuts Native (GPL-3.0-or-later), January 2027
 import pathlib, re
 from PIL import Image, ImageDraw
@@ -20,10 +20,10 @@ sub(J / 'Game.java', 'return out;',
 # 2. Judul di Beranda
 sub(J / 'MainActivity.java',
     '"Peanuts Native", dev.peanuts.update.Shown.version(Prefs.buildId())',
-    '"DB Sparking Zero", "Pembuat: Garong Orange"')
+    '"DBSZ Garong Beta", "Pembuat: Garong Orange"')
 
 # 3. Kredit di halaman About
-credit = ('DB Sparking Zero oleh Garong Orange (versi modifikasi tidak resmi, 2027). '
+credit = ('DBSZ Garong Beta oleh Garong Orange (versi modifikasi tidak resmi, 2027). '
           'Berbasis Peanuts Native (igawa6) dan Banana Native (Wick3dPhant0m). '
           'Lisensi GPL-3.0-or-later; komponen lain tercantum di NOTICE. '
           'Source: github.com/redmi6kerja-code/peanuts-native')
@@ -71,23 +71,69 @@ sub(UI / 'SetupPeanut.java', 'art.draw(c, crackT, swing, deg, 255, shellDrop, dr
 
 # 8. Nama di layar sambutan
 p = UI / 'SetupPage.java'
-p.write_text(p.read_text(encoding='utf-8').replace('Peanuts Native', 'DB Sparking Zero'), encoding='utf-8')
+p.write_text(p.read_text(encoding='utf-8').replace('Peanuts Native', 'DBSZ Garong Beta'), encoding='utf-8')
 
-# 9. Beranda Port Garong (layar pembuka baru)
+# 9. Beranda (layar pembuka): kartu, tombol 3D, kontras tinggi
 HOME = r'''package dev.peanuts.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.*;
+import dev.peanuts.touch.Pnc;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Port Garong Orange: Beranda. GPL-3.0-or-later, January 2027. */
+/** DBSZ Garong Beta: Beranda. GPL-3.0-or-later, January 2027. */
 public class GarongHome extends Activity {
     static final String ID = "010035F022078000";
-    static final int ORANGE = 0xFFFF7A00, DARK = 0xFF140D08, PANEL = 0xFF211710, TEXT = 0xFFF3E3D3;
+    static final int WHITE = 0xFFFFFFFF, INK = 0xFF1A0E00, YELLOW = 0xFFFFD23F;
+    /* tiap warna: atas, bawah, sisi (ketebalan 3D) */
+    static final int[] ORANGE = {0xFFFFA726, 0xFFF4511E, 0xFF8E2A00};
+    static final int[] BLUE = {0xFF2F80FF, 0xFF1546C0, 0xFF08215F};
+    static final int[] GREEN = {0xFF1FBF5B, 0xFF0C7D37, 0xFF04401B};
+    static final int[] PURPLE = {0xFF9B51E0, 0xFF5E24A8, 0xFF2E0F57};
+    static final int[] RED = {0xFFFF4B4B, 0xFFC40F0F, 0xFF640000};
+    static final int[] GOLD = {0xFFFFEB70, 0xFFFFB300, 0xFF9A6500};
+    static final int[] SLATE = {0xFF3A4468, 0xFF232B47, 0xFF0C1020};
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        SharedPreferences p = Prefs.of(this);
+        if (!p.getBoolean("garong_defaults", false)) {
+            Prefs.gameWindow(this, ID, "640x360");
+            Prefs.fpsCap(this, ID, Integer.valueOf(30));
+            p.edit().putBoolean("garong_defaults", true).apply();
+        }
+        if (!p.getBoolean("garong_skin", false)) installSkin();
+    }
+
+    /** Pasang DBSZ_SS.pnc bawaan sekali saja; sesudah itu pilihan pemain tidak ditimpa. */
+    private void installSkin() {
+        new Thread(() -> {
+            try (InputStream in = getAssets().open("garong/DBSZ_SS.pnc")) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                List<Pnc.Input> files = new ArrayList<>();
+                files.add(new Pnc.Input("DBSZ_SS.pnc", out.toByteArray()));
+                String why = TouchPage.keep(this, Pnc.read(files, "", 0f, 0f), TouchColors.layout(this), null);
+                if (why == null) Prefs.of(this).edit().putBoolean("garong_skin", true).apply();
+                else android.util.Log.w("garong", "skin: " + why);
+            } catch (Exception e) {
+                android.util.Log.w("garong", "skin bawaan tidak terpasang: " + e);
+            }
+        }, "garong-skin").start();
+    }
 
     @Override protected void onResume() { super.onResume(); draw(); }
 
@@ -96,16 +142,37 @@ public class GarongHome extends Activity {
     private TextView text(String s, int size, int color) {
         TextView t = new TextView(this);
         t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
     }
 
-    private TextView button(LinearLayout in, String s, boolean on, Runnable r) {
-        TextView t = text(s, 14, on ? DARK : TEXT);
+    private GradientDrawable shape(int top, int bottom, int stroke) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, bottom});
+        g.setCornerRadius(dp(10));
+        if (stroke != 0) g.setStroke(dp(2), stroke);
+        return g;
+    }
+
+    /** Muka tombol di atas "sisi" yang lebih gelap; ditekan = muka turun. */
+    private StateListDrawable solid(int[] c, int stroke) {
+        LayerDrawable up = new LayerDrawable(new android.graphics.drawable.Drawable[]{shape(c[2], c[2], 0), shape(c[0], c[1], stroke)});
+        up.setLayerInset(1, 0, 0, 0, dp(5));
+        LayerDrawable down = new LayerDrawable(new android.graphics.drawable.Drawable[]{shape(c[2], c[2], 0), shape(c[1], c[1], stroke)});
+        down.setLayerInset(1, 0, dp(3), 0, dp(2));
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_pressed}, down);
+        s.addState(new int[]{}, up);
+        return s;
+    }
+
+    /** on = terpilih: emas, huruf gelap, bingkai putih. */
+    private TextView button(LinearLayout in, String s, int[] color, boolean on, Runnable r) {
+        TextView t = text(s, 14, on ? INK : WHITE);
+        if (!on) t.setShadowLayer(dp(2), 0, dp(1), 0xCC000000);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(10), dp(11), dp(10), dp(11));
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(on ? ORANGE : PANEL); g.setCornerRadius(dp(5)); g.setStroke(dp(1), ORANGE);
-        t.setBackground(g);
+        t.setBackground(solid(on ? GOLD : color, on ? WHITE : 0));
+        t.setPadding(dp(8), dp(10), dp(8), dp(15));
+        t.setClickable(true);
         t.setOnClickListener(v -> r.run());
         boolean row = in.getOrientation() == LinearLayout.HORIZONTAL;
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(row ? 0 : -1, -2, row ? 1 : 0);
@@ -120,15 +187,23 @@ public class GarongHome extends Activity {
         ScrollView s = new ScrollView(this);
         s.addView(c);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, weight);
-        p.setMargins(dp(6), 0, dp(6), 0);
+        p.setMargins(dp(5), 0, dp(5), 0);
         in.addView(s, p);
         return c;
     }
 
-    private LinearLayout row(LinearLayout in, String label) {
-        in.addView(text(label, 11, ORANGE));
+    /** Kartu berjudul berisi satu baris pilihan. */
+    private LinearLayout card(LinearLayout in, String label) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(shape(0xFF18213D, 0xFF111830, 0xFF3D4C80));
+        c.setPadding(dp(8), dp(6), dp(8), dp(6));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, dp(4), 0, dp(4));
+        in.addView(c, p);
+        c.addView(text(label, 12, YELLOW));
         LinearLayout r = new LinearLayout(this);
-        in.addView(r);
+        c.addView(r);
         return r;
     }
 
@@ -140,42 +215,46 @@ public class GarongHome extends Activity {
 
     private void draw() {
         LinearLayout root = new LinearLayout(this);
-        root.setBackgroundColor(DARK);
-        root.setPadding(dp(16), dp(12), dp(16), dp(12));
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF0B1026, 0xFF05060F, 0xFF2A0E02}));
+        root.setPadding(dp(12), dp(10), dp(12), dp(10));
 
-        LinearLayout nav = column(root, 2);
-        button(nav, "BERANDA", true, this::draw);
-        button(nav, "PENGATURAN", false, () -> main("settings"));
-        button(nav, "GAME / SAVE", false, () -> main(null));
-        button(nav, "SHADER (EKSPOR)", false, () -> main("export"));
-        button(nav, "TENTANG", false, () -> new AlertDialog.Builder(this).setTitle("Tentang")
-                .setMessage("DB Sparking Zero, port oleh Garong Orange (tidak resmi, 2027).\n\nBerbasis Peanuts Native (igawa6) dan Banana Native (Wick3dPhant0m). Tampilan terinspirasi QuinaPort.\n\nGPL-3.0-or-later; lihat NOTICE.\nSource: github.com/redmi6kerja-code/peanuts-native")
+        LinearLayout nav = column(root, 2.2f);
+        button(nav, "BERANDA", ORANGE, true, this::draw);
+        button(nav, "PENGATURAN", BLUE, false, () -> main("settings"));
+        button(nav, "GAME / SAVE", GREEN, false, () -> main(null));
+        button(nav, "SHADER (EKSPOR)", PURPLE, false, () -> main("export"));
+        button(nav, "TENTANG", SLATE, false, () -> new AlertDialog.Builder(this).setTitle("Tentang")
+                .setMessage("DBSZ Garong Beta, port oleh Garong Orange (tidak resmi, 2027).\n\nBerbasis Peanuts Native (igawa6) dan Banana Native (Wick3dPhant0m). Tampilan terinspirasi QuinaPort.\n\nGPL-3.0-or-later; lihat NOTICE.\nSource: github.com/redmi6kerja-code/peanuts-native")
                 .setPositiveButton("OK", null).show());
 
         LinearLayout mid = column(root, 5);
-        mid.addView(text("DB SPARKING ZERO", 26, ORANGE));
-        mid.addView(text("Pembuat: Garong Orange", 12, TEXT));
+        TextView title = text("DBSZ GARONG BETA", 26, ORANGE[0]);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD_ITALIC);
+        title.setShadowLayer(1, dp(2), dp(3), RED[2]);
+        mid.addView(title);
+        mid.addView(text("Pembuat: Garong Orange", 12, WHITE));
+
         String win = Prefs.gameWindow(this, ID);
-        LinearLayout res = row(mid, "RESOLUSI");
+        LinearLayout res = card(mid, "RESOLUSI");
         String[][] sizes = {{"360p", "640x360"}, {"480p", "854x480"}, {"720p", "1280x720"}, {"1080p", "1920x1080"}};
-        for (String[] s : sizes) button(res, s[0], s[1].equals(win), () -> { Prefs.gameWindow(this, ID, s[1]); draw(); });
+        for (String[] s : sizes) button(res, s[0], SLATE, s[1].equals(win), () -> { Prefs.gameWindow(this, ID, s[1]); draw(); });
         int cap = Prefs.of(this).getInt(Prefs.gameKey("fps_cap", ID), 0);
-        LinearLayout fps = row(mid, "BATAS FPS");
-        for (int f : new int[]{30, 60}) button(fps, f + " FPS", cap == f, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(f)); draw(); });
+        LinearLayout fps = card(mid, "BATAS FPS");
+        for (int f : new int[]{30, 60}) button(fps, f + " FPS", SLATE, cap == f, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(f)); draw(); });
         String key = Prefs.gameKey("fg_choice", ID);
         int fg = Prefs.of(this).getInt(key, 0);
-        LinearLayout gen = row(mid, "FRAME GEN");
-        button(gen, "MATI", fg == 0, () -> { Prefs.of(this).edit().putInt(key, 0).apply(); draw(); });
-        button(gen, "ZeroFG", fg == 1, () -> { Prefs.of(this).edit().putInt(key, 1).apply(); draw(); });
+        LinearLayout gen = card(mid, "FRAME GEN");
+        button(gen, "MATI", SLATE, fg == 0, () -> { Prefs.of(this).edit().putInt(key, 0).apply(); draw(); });
+        button(gen, "ZeroFG", SLATE, fg == 1, () -> { Prefs.of(this).edit().putInt(key, 1).apply(); draw(); });
 
         LinearLayout side = column(root, 3);
-        TextView play = button(side, "MAIN", true, () -> main("play"));
+        TextView play = button(side, "\u25B6 MAIN", RED, false, () -> main("play"));
         play.setTextSize(30);
-        play.setPadding(0, dp(28), 0, dp(28));
-        button(side, "LOAD PROD.KEYS", false, () -> main("keys"));
-        button(side, "LOAD FIRMWARE", false, () -> main("firmware"));
-        button(side, "DRIVER GPU / IMPOR", false, () -> startActivity(new Intent(this, dev.peanuts.ui.DriverActivity.class)));
-        button(side, "TOMBOL LAYAR", false, () -> main("settings"));
+        play.setPadding(0, dp(22), 0, dp(27));
+        button(side, "LOAD PROD.KEYS", BLUE, false, () -> main("keys"));
+        button(side, "LOAD FIRMWARE", BLUE, false, () -> main("firmware"));
+        button(side, "DRIVER GPU / IMPOR", GREEN, false, () -> startActivity(new Intent(this, dev.peanuts.ui.DriverActivity.class)));
+        button(side, "TOMBOL LAYAR", PURPLE, false, () -> startActivity(new Intent(this, TouchPage.class)));
 
         setContentView(root);
     }
@@ -216,4 +295,30 @@ sub(LS, 'static final int REQ_KEYS', 'public static final int REQ_KEYS')
 sub(LS, 'static void pickFile(Activity a, int request, String title) {', 'public static void pickFile(Activity a, int request, String title) {')
 sub(LS, 'static void pickFirmwareSource(Activity a) {', 'public static void pickFirmwareSource(Activity a) {')
 
-print('Port Garong Orange: selesai')
+# 11. Aplikasi terpisah: ID, nama, dan tulisan versi sendiri
+G = pathlib.Path('app/build.gradle')
+sub(G, "def nxAppId = providers.gradleProperty('nxAppId').getOrElse(nxApp)", "def nxAppId = 'dbszgarong'")
+sub(G, "resValue 'string', 'app_name', nxApp ? nxLabel : 'Peanuts Native test'", "resValue 'string', 'app_name', 'DBSZ Garong Beta'")
+sub(G, 'def nxPeanutsId = nxApp ==', "def nxPeanutsId = true ? 'DBSZ Garong Beta' : nxApp ==")
+
+# 12. Gambar kacang diganti ikon, termasuk layar saat game dibuka
+for root_dir in ('app/src/main/res', 'app/src/peanuts/res'):
+    for name in ('ic_peanut.xml', 'ic_peanut_happy.xml'):
+        (pathlib.Path(root_dir) / 'drawable' / name).unlink(missing_ok=True)
+nodpi = M / 'res/drawable-nodpi'
+nodpi.mkdir(exist_ok=True)
+for name in ('ic_peanut.png', 'ic_peanut_happy.png'):
+    icon.save(nodpi / name)
+sub(UI / 'PrepareCover.java', 'art.draw(c, crackT, swing, deg, 255);',
+    'android.graphics.drawable.Drawable logo = getContext().getDrawable(R.mipmap.ic_launcher);\n'
+    '            logo.setBounds(0, 0, 108, 108);\n            logo.draw(c);')
+
+# 13. Tombol layar bawaan (kalau garong/DBSZ_SS.pnc ada)
+skin = pathlib.Path('garong/DBSZ_SS.pnc')
+if skin.exists():
+    (M / 'assets/garong').mkdir(parents=True, exist_ok=True)
+    (M / 'assets/garong/DBSZ_SS.pnc').write_bytes(skin.read_bytes())
+else:
+    print('PERINGATAN: garong/DBSZ_SS.pnc tidak ada, tombol bawaan tidak disertakan')
+
+print('DBSZ Garong Beta: selesai')
