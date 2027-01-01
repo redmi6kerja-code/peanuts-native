@@ -30,14 +30,23 @@ jobs:
         with:
           python-version: '3.14'
 
+      - name: Simpan kunci tanda tangan
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: garong-debug-keystore-v1
+
       - name: Pasang alat
         run: |
           sudo apt-get update
           sudo apt-get install -y zsh ninja-build cmake
-          python -m pip install fonttools capstone lz4
+          python -m pip install fonttools capstone lz4 pillow
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-36" "ndk;28.2.13676358" "cmake;3.22.1"
+
+      - name: Terapkan Port Garong
+        run: python3 garong/apply.py
 
       - name: Siapkan Rust dan tabel shader
         run: |
@@ -56,7 +65,7 @@ jobs:
           ./gradlew apk \
             -PnxApp=peanuts \
             -PnxGames=010035F022078000 \
-            -PnxLabel="Sparking Zero" \
+            -PnxLabel="DB Sparking Zero" \
             -PnxPackStage="$RUNNER_TEMP/work/stage"
 
       - uses: actions/upload-artifact@v4
