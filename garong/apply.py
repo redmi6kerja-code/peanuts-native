@@ -500,7 +500,11 @@ UIJ = r'''// kata: en, id, es, pt, ar, th
         stopVideo();
         if (!Prefs.of(this).getBoolean("garong_first2", false)) {   // awal yang ringan untuk G99 / RAM 6 GB
             ResScale.set(this, ID, 2);
-            Prefs.fpsCap(this, ID, Integer.valueOf(60));
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi);
+            boolean small = mi.totalMem < (9L << 30);
+            Prefs.fpsCap(this, ID, Integer.valueOf(small ? -2 : 60));
+            if (small) Prefs.ramSaver(this, ID, true);
             Prefs.of(this).edit().putBoolean("garong_first2", true).apply();
         }
         LinearLayout root = new LinearLayout(this);
@@ -527,7 +531,14 @@ UIJ = r'''// kata: en, id, es, pt, ar, th
             for (int i = 0; i < names.length; i++) { int v = i + 2; button(res, names[i], SLATE, q == v, () -> { ResScale.set(this, ID, v); draw(); }); }
             int cap = Prefs.of(this).getInt(Prefs.gameKey("fps_cap", ID), 0);
             LinearLayout fps = card(mid, t(5));
-            for (int f : new int[]{30, 60}) button(fps, f + " FPS", SLATE, cap == f, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(f)); draw(); });
+            if (cap == 30) { cap = -2; Prefs.fpsCap(this, ID, Integer.valueOf(-2)); }   // pilihan lama
+            boolean thirty = cap == -2;
+            button(fps, "30 FPS", SLATE, thirty, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(-2)); draw(); });
+            button(fps, "60 FPS", SLATE, !thirty, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(60)); draw(); });
+            boolean safe = Prefs.ramSaver(this, ID);
+            LinearLayout mode = card(mid, "MODE");
+            button(mode, "SAFE", SLATE, safe, () -> { Prefs.ramSaver(this, ID, true); Prefs.fpsCap(this, ID, Integer.valueOf(-2)); ResScale.set(this, ID, 2); draw(); });
+            button(mode, "MAXIMUM", SLATE, !safe, () -> { Prefs.ramSaver(this, ID, false); Prefs.fpsCap(this, ID, Integer.valueOf(60)); draw(); });
             String key = Prefs.gameKey("fg_choice", ID);
             int fg = Prefs.of(this).getInt(key, 0);
             LinearLayout gen = card(mid, "FRAME GEN (≤120)");
