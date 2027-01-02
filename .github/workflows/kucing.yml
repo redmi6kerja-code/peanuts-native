@@ -1,0 +1,18 @@
+name: Rakit DBSZ Kucing Orange
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q source-kucing-orange.zip
+      - run: bash kucing-orange/rakit.sh
+        env:
+          KO_KEYSTORE: ${{ secrets.KO_KEYSTORE }}
+          KO_PASS: ${{ secrets.KO_PASS }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DBSZ-Kucing-Orange
+          path: out/DBSZ-Kucing-Orange.apk
