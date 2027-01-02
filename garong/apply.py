@@ -1,4 +1,4 @@
-# garong/apply.py — DBSZ Kucing Orange (dijalankan saat build)
+# garong/apply.py — DBSZ Garong Beta (dijalankan saat build)
 # Dibuat untuk fork Peanuts Native (GPL-3.0-or-later), January 2027
 import pathlib, re
 from PIL import Image, ImageDraw
@@ -498,10 +498,10 @@ UIJ = r'''// kata: en, id, es, pt, ar, th
 
     private void draw() {
         stopVideo();
-        if (!Prefs.of(this).getBoolean("garong_first", false)) {   // awal yang ringan untuk G99 / RAM 6 GB
-            Prefs.gameWindow(this, ID, "640x360");
-            Prefs.fpsCap(this, ID, Integer.valueOf(30));
-            Prefs.of(this).edit().putBoolean("garong_first", true).apply();
+        if (!Prefs.of(this).getBoolean("garong_first2", false)) {   // awal yang ringan untuk G99 / RAM 6 GB
+            ResScale.set(this, ID, 2);
+            Prefs.fpsCap(this, ID, Integer.valueOf(60));
+            Prefs.of(this).edit().putBoolean("garong_first2", true).apply();
         }
         LinearLayout root = new LinearLayout(this);
         root.setPadding(dp(10), dp(8), dp(10), dp(8));
@@ -521,10 +521,10 @@ UIJ = r'''// kata: en, id, es, pt, ar, th
         mid.addView(title);
         mid.addView(text("Garong Orange", 12, WHITE));
         if (tab == 0) {
-            String win = Prefs.gameWindow(this, ID);
+            int q = ResScale.quarters(this, ID);
             LinearLayout res = card(mid, t(4));
-            String[][] sizes = {{"360p", "640x360"}, {"480p", "848x480"}, {"720p", "1280x720"}, {"1080p", "1920x1080"}};
-            for (String[] s : sizes) button(res, s[0], SLATE, s[1].equals(win), () -> { Prefs.gameWindow(this, ID, s[1]); draw(); });
+            String[] names = {"540p (0.5x)", "810p (0.75x)", "1080p (1x)"};
+            for (int i = 0; i < names.length; i++) { int v = i + 2; button(res, names[i], SLATE, q == v, () -> { ResScale.set(this, ID, v); draw(); }); }
             int cap = Prefs.of(this).getInt(Prefs.gameKey("fps_cap", ID), 0);
             LinearLayout fps = card(mid, t(5));
             for (int f : new int[]{30, 60}) button(fps, f + " FPS", SLATE, cap == f, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(f)); draw(); });
@@ -582,263 +582,3 @@ if n != 1:
     raise SystemExit('draw() tidak ditemukan')
 H.write_text(src, encoding='utf-8')
 print('Tampilan baru: selesai')
-
-# ===== 20. Kucing Orange: bahasa ikut HP, resolusi, preset, loading, impor save =====
-def every(path, old, new):
-    s = path.read_text(encoding='utf-8')
-    if old not in s:
-        raise SystemExit(f'Titik ubah tidak ditemukan di {path}: {old}')
-    path.write_text(s.replace(old, new), encoding='utf-8')
-
-TEXT = r'''package dev.peanuts.app;
-
-import android.content.Context;
-import java.util.Arrays;
-import java.util.Locale;
-
-/** Teks launcher: mengikuti bahasa HP, kecuali pemain memilih sendiri. */
-public final class KucingText {
-    // en, id, es, pt, ar, th
-    private static final String[][] W = {
-        {"HOME","BERANDA","INICIO","INÍCIO","الرئيسية","หน้าแรก"},
-        {"GAME / SAVE","GAME / SAVE","JUEGO / PARTIDA","JOGO / SAVE","اللعبة / الحفظ","เกม / เซฟ"},
-        {"SETTINGS","PENGATURAN","AJUSTES","CONFIGURAÇÕES","الإعدادات","ตั้งค่า"},
-        {"ABOUT","TENTANG","ACERCA DE","SOBRE","حول","เกี่ยวกับ"},
-        {"RESOLUTION","RESOLUSI","RESOLUCIÓN","RESOLUÇÃO","الدقة","ความละเอียด"},
-        {"FPS LIMIT","BATAS FPS","LÍMITE FPS","LIMITE FPS","حد الإطارات","จำกัด FPS"},
-        {"PLAY","MAIN","JUGAR","JOGAR","العب","เล่น"},
-        {"ADD GAME","TAMBAH GAME","AÑADIR JUEGO","ADICIONAR JOGO","إضافة لعبة","เพิ่มเกม"},
-        {"BUILD FOLDER","FOLDER BUILD","CARPETA BUILD","PASTA BUILD","مجلد البناء","โฟลเดอร์ Build"},
-        {"BACK UP SAVE","BACKUP SAVE","COPIAR PARTIDA","BACKUP DO SAVE","نسخ الحفظ","สำรองเซฟ"},
-        {"IMPORT SAVE","IMPOR SAVE","IMPORTAR PARTIDA","IMPORTAR SAVE","استيراد الحفظ","นำเข้าเซฟ"},
-        {"IMPORT SHADER","IMPOR SHADER","IMPORTAR SHADER","IMPORTAR SHADER","استيراد الشيدر","นำเข้าเชดเดอร์"},
-        {"EXPORT SHADER","EKSPOR SHADER","EXPORTAR SHADER","EXPORTAR SHADER","تصدير الشيدر","ส่งออกเชดเดอร์"},
-        {"TOUCH BUTTONS","TOMBOL LAYAR","BOTONES TÁCTILES","BOTÕES NA TELA","أزرار اللمس","ปุ่มบนจอ"},
-        {"GPU DRIVER","DRIVER GPU","DRIVER GPU","DRIVER GPU","تعريف GPU","ไดรเวอร์ GPU"},
-        {"FILE ACCESS","AKSES FILE","ACCESO A ARCHIVOS","ACESSO A ARQUIVOS","الوصول للملفات","สิทธิ์ไฟล์"},
-        {"SOUND","SUARA","SONIDO","SOM","الصوت","เสียง"},
-        {"OFF","MATI","NO","DESLIGADO","إيقاف","ปิด"},
-        // 18
-        {"RECOMMENDED SETTINGS","SETELAN REKOMENDASI","AJUSTES RECOMENDADOS","CONFIGURAÇÃO RECOMENDADA","الإعدادات الموصى بها","ค่าที่แนะนำ"},
-        {"FPS INFO","INFO FPS","INFO FPS","INFO FPS","معلومات FPS","ข้อมูล FPS"},
-        {"Add game: your files are…","Tambah game: file kamu berupa…","Añadir juego: tus archivos son…","Adicionar jogo: seus arquivos são…","إضافة لعبة: ملفاتك…","เพิ่มเกม: ไฟล์ของคุณคือ…"},
-        {"A folder (with base/, and updates/ if any)","Folder (berisi base/, dan updates/ jika ada)","Una carpeta (con base/ y updates/ si hay)","Uma pasta (com base/ e updates/ se houver)","مجلد (فيه base/ و updates/ إن وجد)","โฟลเดอร์ (มี base/ และ updates/ ถ้ามี)"},
-        {"A .nup or .nsp file","File .nup atau .nsp","Un archivo .nup o .nsp","Um arquivo .nup ou .nsp","ملف .nup أو .nsp","ไฟล์ .nup หรือ .nsp"},
-        {"Cancel","Batal","Cancelar","Cancelar","إلغاء","ยกเลิก"},
-        {"Pick the game folder","Pilih folder game","Elige la carpeta del juego","Escolha a pasta do jogo","اختر مجلد اللعبة","เลือกโฟลเดอร์เกม"},
-        {"Preparing shaders","Menyiapkan shader","Preparando shaders","Preparando shaders","جارٍ تجهيز الشيدر","กำลังเตรียมเชดเดอร์"},
-        {"Only once per graphics driver. After that the game starts right away.","Hanya sekali untuk tiap driver grafis. Sesudahnya game langsung mulai.","Solo una vez por controlador gráfico. Después el juego empieza enseguida.","Só uma vez por driver gráfico. Depois o jogo começa na hora.","مرة واحدة لكل تعريف رسومي، ثم تبدأ اللعبة مباشرة.","ทำครั้งเดียวต่อไดรเวอร์ หลังจากนั้นเกมเริ่มได้ทันที"},
-        {"Play now","Main sekarang","Jugar ya","Jogar agora","العب الآن","เล่นเลย"},
-        {"Close","Tutup","Cerrar","Fechar","إغلاق","ปิด"},
-        {"Finishing this shader, then the game starts","Menyelesaikan shader ini, lalu game mulai","Terminando este shader y empieza el juego","Terminando este shader e o jogo começa","إنهاء هذا الشيدر ثم تبدأ اللعبة","ทำเชดเดอร์นี้ให้เสร็จแล้วเริ่มเกม"},
-        {"GAME DEFAULT","ASLI GAME","DEL JUEGO","DO JOGO","افتراضي اللعبة","ค่าเดิมของเกม"},
-        {"BACK TO HOME","KEMBALI KE BERANDA","VOLVER AL INICIO","VOLTAR AO INÍCIO","العودة للرئيسية","กลับหน้าแรก"}};
-
-    static int lang(Context c) {
-        int v = Prefs.of(c).getInt("garong_lang", -1);
-        if (v >= 0) return v;
-        String l = Locale.getDefault().getLanguage();
-        int i = Arrays.asList("en", "in", "es", "pt", "ar", "th").indexOf(l);
-        return l.equals("id") ? 1 : Math.max(i, 0);
-    }
-
-    public static String t(Context c, int i) { return W[i][lang(c)]; }
-}
-'''
-(J / 'KucingText.java').write_text(TEXT, encoding='utf-8')
-
-H = J / 'GarongHome.java'
-s = H.read_text(encoding='utf-8')
-s, n = re.subn(r'// kata: en, id, es, pt, ar, th\s*static final String\[\]\[\] W = \{.*?\};\n(?=\s*static final String\[\] FLAGS)', '', s, count=1, flags=re.S)
-if n != 1:
-    raise SystemExit('Tabel kata tidak ditemukan')
-s, n = re.subn(r'\s*if \(!p\.getBoolean\("garong_defaults", false\)\) \{.*?\n        \}', '', s, count=1, flags=re.S)
-if n != 1:
-    raise SystemExit('Bawaan lama tidak ditemukan')
-H.write_text(s, encoding='utf-8')
-
-sub(H, 'private String t(int i) { return W[i][Prefs.of(this).getInt("garong_lang", 0)]; }',
-       'private String t(int i) { return KucingText.t(this, i); }')
-sub(H, 'Prefs.of(this).getInt("garong_lang", 0) == i', 'KucingText.lang(this) == i')
-sub(H, '"save_restore", "import", "export"', '"save_import", "import", "export"')
-sub(H, '''        if (!Prefs.of(this).getBoolean("garong_first", false)) {   // awal yang ringan untuk G99 / RAM 6 GB
-            Prefs.gameWindow(this, ID, "640x360");
-            Prefs.fpsCap(this, ID, Integer.valueOf(30));
-            Prefs.of(this).edit().putBoolean("garong_first", true).apply();
-        }''', '''        if (!Prefs.of(this).getBoolean("garong_first", false)) {
-            recommend();
-            Prefs.of(this).edit().putBoolean("garong_first", true).apply();
-        }''')
-
-s = H.read_text(encoding='utf-8')
-CARDS = '''            int res = Prefs.of(this).getInt("garong_res", 0);
-            LinearLayout rc = card(mid, t(4));
-            String[] sizes = {"360p", "480p", "720p", "1080p"};
-            for (int i = 0; i < sizes.length; i++) { int n = i; button(rc, sizes[i], SLATE, res == i, () -> { Prefs.of(this).edit().putInt("garong_res", n).apply(); draw(); }); }
-            int cap = Prefs.of(this).getInt(Prefs.gameKey("fps_cap", ID), 60);
-            LinearLayout fps = card(mid, t(5));
-            button(fps, "60 FPS", SLATE, cap == 60, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(60)); draw(); });
-            button(fps, t(30), SLATE, cap == 0, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(0)); draw(); });
-            String key = Prefs.gameKey("fg_choice", ID);
-            int fg = Prefs.of(this).getInt(key, 0);
-            LinearLayout gen = card(mid, "FRAME GEN");
-            button(gen, t(17), SLATE, fg == 0, () -> { Prefs.of(this).edit().putInt(key, 0).apply(); draw(); });
-            button(gen, "ZeroFG", SLATE, fg == 1, () -> { Prefs.of(this).edit().putInt(key, 1).apply(); draw(); });
-            button(mid, t(18), ORANGE, false, () -> { recommend(); draw(); });
-            mid.addView(text(chip(), 10, WHITE));
-        } else if (tab == 1) {'''
-s, n = re.subn(r'            String win = Prefs\.gameWindow\(this, ID\);.*?\} else if \(tab == 1\) \{', lambda m: CARDS, s, count=1, flags=re.S)
-if n != 1:
-    raise SystemExit('Kartu Beranda tidak ditemukan')
-H.write_text(s, encoding='utf-8')
-
-sub(H, 'button(mid, "LOAD FIRMWARE", SLATE, false, () -> main("firmware"));',
-       'button(mid, "LOAD FIRMWARE", SLATE, false, () -> main("firmware"));\n'
-       '            boolean hud = Prefs.overlay(this);\n'
-       '            button(mid, t(19), SLATE, hud, () -> { Prefs.overlay(this, !hud); draw(); });')
-
-LOGIC = '''    private String chip() {
-        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
-        ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
-        return android.os.Build.SOC_MANUFACTURER + " " + android.os.Build.SOC_MODEL + " · RAM " + Math.round(m.totalMem / 1073741824.0) + " GB";
-    }
-
-    /** Perkiraan dari chip dan RAM: 0 = 360p, 1 = 480p, 2 = 720p. Selalu 60 FPS, frame gen mati (agar HP tidak cepat panas). */
-    private void recommend() {
-        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
-        ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
-        double ram = m.totalMem / 1073741824.0;
-        String soc = (android.os.Build.SOC_MANUFACTURER + " " + android.os.Build.SOC_MODEL).toUpperCase(java.util.Locale.ROOT);
-        boolean unisoc = soc.contains("UNISOC") || soc.contains("SPREADTRUM");
-        boolean high = soc.matches(".*(SM8[4-9][0-9][0-9]|MT689[5-9]|MT69[89][0-9]).*");
-        int res = unisoc || ram < 6.5 ? 0 : high && ram >= 9.5 ? 2 : 1;
-        Prefs.of(this).edit().putInt("garong_res", res).putInt(Prefs.gameKey("fg_choice", ID), 0).apply();
-        Prefs.fpsCap(this, ID, Integer.valueOf(60));
-        Prefs.stretch(this, ID, true);
-        Prefs.overlay(this, false);   // kotak info menutupi tombol R, ZR, X
-    }
-
-    /** Dipanggil GameActivity: resolusi pilihan menjadi DM_OPMODE dan DM_RES_SCALE. */
-    static void env(android.content.Context c, String id, List<String> env) {
-        if (!ID.equalsIgnoreCase(id)) return;
-        int r = Prefs.of(c).getInt("garong_res", 0);
-        for (int i = env.size() - 1; i >= 0; i--)
-            if (env.get(i).startsWith("DM_RES_SCALE=") || env.get(i).startsWith("DM_OPMODE=")) env.remove(i);
-        env.add("DM_OPMODE=" + (r == 3 ? 1 : 0));   // 1 docked (1080p), 0 handheld (720p)
-        if (r == 0) env.add("DM_RES_SCALE=0.5");
-        if (r == 1) env.add("DM_RES_SCALE=0.6667");
-    }
-
-    private void draw() {'''
-sub(H, '    private void draw() {', LOGIC)
-sub(MA, 'else if (garong.equals("save_restore")) SaveUi.restoreList(this, g);',
-        'else if (garong.equals("save_import")) SaveUi.importPick(this, g);')
-sub(MA, 'back.setText("KEMBALI KE BERANDA");', 'back.setText(KucingText.t(this, 31));')
-every(MA, '.setTitle("Add game: your dump is…")', '.setTitle(KucingText.t(this, 20))')
-sub(MA, '{"A folder (with base/, and updates/ if any)", "A .nup file, or an NSP Box .nsp file"}',
-        '{KucingText.t(this, 21), KucingText.t(this, 22)}')
-sub(MA, '.setNegativeButton("Cancel", null).show();\n    }\n\n    /**\n     * Add game without',
-        '.setNegativeButton(KucingText.t(this, 23), null).show();\n    }\n\n    /**\n     * Add game without')
-sub(MA, 'pickFolder(PICK_GAME, "Pick your dump folder (with base/, and updates/ if any)");', 'pickFolder(PICK_GAME, KucingText.t(this, 24));')
-
-sub(J / 'GameActivity.java', 'ResScale.env(this, id, env);', 'ResScale.env(this, id, env); GarongHome.env(this, id, env);   //')
-
-# Skala resolusi mesin: satuan per-12 supaya 480p (2/3) bisa
-R = pathlib.Path('engine/gfx/vk_android')
-VH = R / 'vka_resscale.h'
-sub(VH, 'enum { VKRS_ONE = 4 };', 'enum { VKRS_ONE = 12 };')
-sub(VH, 'uint32_t q = (uint32_t)(v * 4.0 + 0.5); double d = v * 4.0 - q;', 'uint32_t q = (uint32_t)(v * 12.0 + 0.5); double d = v * 12.0 - q;')
-sub(VH, '(q == 2 || q == 3 || q == 5 || q == 6 || q == 8)', '(q == 6 || q == 8 || q == 9 || q == 15 || q == 18 || q == 24)')
-sub(VH, '(uint64_t)v * q >> 2;', '(uint64_t)v * q / 12;')
-sub(VH, 'return p >= 0 ? p >> 2 : -((-p + 3) >> 2);', 'return p >= 0 ? p / 12 : -((-p + 11) / 12);')
-sub(VH, 'return bytes * q * q / 16;', 'return bytes * q * q / 144;')
-I = R / 'vka_resscale.inc'
-every(I, 'vka_rs_q / 4.0', 'vka_rs_q / 12.0')
-every(I, 'q / 4.0, e, q', 'q / 12.0, e, q')
-every(I, '%u/4 of the size', '%u/12 of the size')
-every(I, 'by * 16.0 /', 'by * 144.0 /')
-D = R / 'vka_draw.c'
-sub(D, 'R.rsf = rs ? vka_rs_q / 4.0f : 1.0f;', 'R.rsf = rs ? vka_rs_q / 12.0f : 1.0f;')
-sub(D, 'float f = vka_rs_q / 4.0f,', 'float f = vka_rs_q / 12.0f,')
-
-# Layar loading shader: tema aura; gambar sendiri: garong/loading.jpg
-own_bg = pathlib.Path('garong/loading.jpg')
-if own_bg.exists():
-    (M / 'assets/garong/loading.jpg').write_bytes(own_bg.read_bytes())
-AURA = r'''package dev.peanuts.ui;
-
-import android.content.Context;
-import android.graphics.*;
-import android.view.View;
-
-/** Latar loading: sinar aura dan percikan energi, atau assets/garong/loading.jpg bila ada. */
-final class KucingAura extends View {
-    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private Bitmap art;
-
-    KucingAura(Context c) {
-        super(c);
-        try (java.io.InputStream in = c.getAssets().open("garong/loading.jpg")) { art = BitmapFactory.decodeStream(in); }
-        catch (java.io.IOException e) { art = null; }
-    }
-
-    @Override protected void onDraw(Canvas c) {
-        float w = getWidth(), h = getHeight(), cx = w / 2, cy = h * 0.34f, far = (float) Math.hypot(w, h);
-        if (art != null) {
-            float k = Math.max(w / art.getWidth(), h / art.getHeight());
-            c.drawBitmap(art, null, new RectF(cx - art.getWidth() * k / 2, h / 2 - art.getHeight() * k / 2, cx + art.getWidth() * k / 2, h / 2 + art.getHeight() * k / 2), null);
-            c.drawColor(0x99000000);
-            return;
-        }
-        p.setShader(new RadialGradient(cx, cy, far * 0.75f, new int[]{0xFFFF9F1C, 0xFFD84A05, 0xFF12307A, 0xFF050A22}, new float[]{0f, 0.22f, 0.58f, 1f}, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h, p);
-        p.setShader(null);
-        p.setColor(0x22FFE27A);
-        Path ray = new Path();
-        for (int i = 0; i < 36; i++) {
-            double a = i * Math.PI / 18, b = a + 0.035 + (i % 3) * 0.015;
-            ray.reset();
-            ray.moveTo(cx, cy);
-            ray.lineTo(cx + far * (float) Math.cos(a), cy + far * (float) Math.sin(a));
-            ray.lineTo(cx + far * (float) Math.cos(b), cy + far * (float) Math.sin(b));
-            ray.close();
-            c.drawPath(ray, p);
-        }
-        p.setColor(0xB3FFF3B0);
-        for (int i = 0; i < 70; i++) c.drawCircle((i * 97 % 101) / 101f * w, (i * 61 % 89) / 89f * h, 1.5f + i % 4, p);
-        p.setShader(new LinearGradient(0, h * 0.45f, 0, h, 0x00000000, 0xCC000000, Shader.TileMode.CLAMP));
-        c.drawRect(0, h * 0.45f, w, h, p);
-        p.setShader(null);
-    }
-}
-'''
-(UI / 'KucingAura.java').write_text(AURA, encoding='utf-8')
-PC = UI / 'PrepareCover.java'
-T = 'dev.peanuts.app.KucingText.t(a, %d)'
-sub(PC, 'back.setRunning(true);', 'back.setRunning(true);\n        addView(new KucingAura(a), new LayoutParams(-1, -1));')
-sub(PC, 'PUi.text(a, "Preparing shaders", 15,', 'PUi.text(a, ' + T % 25 + ', 15,')
-sub(PC, 'count.setGravity(Gravity.CENTER);', 'count.setGravity(Gravity.CENTER);\n        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFFFFB300));')
-sub(PC, 'PUi.small(a, "This happens once for each graphics driver. After that the game starts right away.");', 'PUi.small(a, ' + T % 26 + ');\n        once.setTextColor(0xFFFFFFFF);')
-sub(PC, 'driver == null ? "For the system\'s graphics driver" : "For the graphics driver " + driver', 'driver == null ? "GPU: system" : "GPU: " + driver')
-sub(PC, '"Play anyway", "Play anyway: start the game now and prepare the rest next time"', (T % 27) + ', ' + (T % 27))
-sub(PC, '"Close", "Close: leave the game. Shaders prepared up to the last half minute are kept"', (T % 28) + ', ' + (T % 28))
-sub(PC, 'count.setText("Finishing the shader in progress, then the game starts");', 'count.setText(' + T % 29 + ');')
-sub(PC, 'PUi.joined("Preparing shaders",', 'PUi.joined(dev.peanuts.app.KucingText.t(getContext(), 25),')
-
-# ===== 21. Semua nama "Garong" menjadi "Kucing Orange" (folder garong/ di repo tetap) =====
-NAMES = [('DBSZ Garong Beta oleh Kucing Orange', 'DBSZ Kucing Orange oleh Kucing Orange'),
-         ('DBSZ Garong Beta', 'DBSZ Kucing Orange'), ('DBSZ GARONG BETA', 'DBSZ KUCING ORANGE'),
-         ('DBSZ-Garong-Beta', 'DBSZ-Kucing-Orange'), ('dbszgarong', 'dbszkucingorange'),
-         ('Garong Orange', 'Kucing Orange'), ('DBSZ BETA', 'DBSZ'), ('GarongHome', 'KucingHome'),
-         ('garong', 'kucing'), ('Garong', 'Kucing Orange')]
-files = [G, MF] + list((M / 'java').rglob('*.java')) + list((M / 'res').rglob('*.xml'))
-for p in files:
-    s = p.read_text(encoding='utf-8')
-    n = s
-    for a, b in NAMES:
-        n = n.replace(a, b)
-    if n != s:
-        p.write_text(n, encoding='utf-8')
-(J / 'GarongHome.java').rename(J / 'KucingHome.java')
-(M / 'assets/garong').rename(M / 'assets/kucing')
-print('DBSZ Kucing Orange: selesai')
