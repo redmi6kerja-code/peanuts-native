@@ -30,11 +30,17 @@ jobs:
         with:
           python-version: '3.14'
 
-      - name: Simpan kunci tanda tangan
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: garong-debug-keystore-v1
+      - name: Pasang kunci tanda tangan tetap
+        env:
+          GARONG_KEY: ${{ secrets.GARONG_KEY }}
+        run: |
+          if [ -z "$GARONG_KEY" ]; then
+            echo "::error::Secret GARONG_KEY belum diisi (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+          mkdir -p ~/.android
+          printf '%s' "$GARONG_KEY" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey > /dev/null
 
       - name: Pasang alat
         run: |
@@ -67,6 +73,14 @@ jobs:
             -PnxGames=010035F022078000 \
             -PnxLabel="DB Sparking Zero" \
             -PnxPackStage="$RUNNER_TEMP/work/stage"
+
+      - name: Pastikan APK memakai kunci tetap
+        run: |
+          WANT=$(keytool -exportcert -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for apk in app/out/*.apk; do
+            "$APKSIGNER" verify --print-certs "$apk" | grep -i "$WANT" || { echo "::error::APK tidak ditandatangani kunci tetap"; exit 1; }
+          done
 
       - uses: actions/upload-artifact@v4
         with:
