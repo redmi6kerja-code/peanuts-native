@@ -20,12 +20,12 @@ sub(J / 'Game.java', 'return out;',
 # 2. Judul di Beranda
 sub(J / 'MainActivity.java',
     '"Peanuts Native", dev.peanuts.update.Shown.version(Prefs.buildId())',
-    '"DBSZ Garong Beta", "Pembuat: Kucing Orange"')
+    '"DBSZ Garong Beta", "by Kucing Orange"')
 
 # 3. Kredit di halaman About
-credit = ('DBSZ Garong Beta oleh Kucing Orange (versi modifikasi tidak resmi, 2027). '
-          'Berbasis Peanuts Native (igawa6) dan Banana Native (Wick3dPhant0m). '
-          'Lisensi GPL-3.0-or-later; komponen lain tercantum di NOTICE. '
+credit = ('DBSZ Garong Beta by Kucing Orange (unofficial modified version, 2027). '
+          'Based on Peanuts Native (igawa6) dan Banana Native (Wick3dPhant0m). '
+          'License GPL-3.0-or-later; other components are listed in NOTICE. '
           'Source: github.com/redmi6kerja-code/peanuts-native')
 sub(J / 'MainActivity.java', 'Ui.add(content, Ui.section(this, "About"), Ui.SECTION_GAP);',
     'Ui.add(content, Ui.section(this, "About"), Ui.SECTION_GAP);\n'
@@ -287,10 +287,9 @@ sub(J / 'MainActivity.java', 'String game = i.getStringExtra("game");',
     '        if (garong != null) {\n'
     '            i.removeExtra("garong");\n'
     '            if (garong.equals("add")) addGame();\n'
-    '            else if (garong.equals("build")) dev.peanuts.ui.LibrarySettings.addBuildFolder(this);\n'
-    '            else if (garong.equals("keys")) dev.peanuts.ui.LibrarySettings.pickFile(this, dev.peanuts.ui.LibrarySettings.REQ_KEYS, "Pilih prod.keys");\n'
+    '            else if (garong.equals("keys")) dev.peanuts.ui.LibrarySettings.pickFile(this, dev.peanuts.ui.LibrarySettings.REQ_KEYS, GarongHome.tr(this, 30));\n'
     '            else if (garong.equals("firmware")) dev.peanuts.ui.LibrarySettings.pickFirmwareSource(this);\n'
-    '            else if (games.isEmpty()) { if (garong.equals("play")) addGame(); else error("Tambahkan game dulu lewat Game / Save."); }\n'
+    '            else if (games.isEmpty()) { if (garong.equals("play")) addGame(); else error(GarongHome.tr(this, 29)); }\n'
     '            else { Game g = games.get(0);\n'
     '                if (garong.equals("play")) launch(g);\n'
     '                else if (garong.equals("save_backup")) SaveUi.backup(this, g);\n'
@@ -321,6 +320,7 @@ LS = UI / 'LibrarySettings.java'
 sub(LS, 'static final int REQ_KEYS', 'public static final int REQ_KEYS')
 sub(LS, 'static void pickFile(Activity a, int request, String title) {', 'public static void pickFile(Activity a, int request, String title) {')
 sub(LS, 'static void pickFirmwareSource(Activity a) {', 'public static void pickFirmwareSource(Activity a) {')
+sub(LS, 'static String firmwareState()', 'public static String firmwareState()')
 
 # 11. Aplikasi terpisah: ID, nama, dan tulisan versi sendiri
 G = pathlib.Path('app/build.gradle')
@@ -354,13 +354,14 @@ MA = J / 'MainActivity.java'
 HOMEPAGE = '''private void buildHome(LinearLayout content) {
         overlayRow = null;
         gameBox = null;
-        TextView t = new TextView(this);
-        t.setText("DBSZ GARONG BETA\\nPembuat: Kucing Orange");
+        final TextView t = new TextView(this);
         t.setTextSize(22); t.setTextColor(0xFFFFA726); t.setGravity(Gravity.CENTER);
         t.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD_ITALIC);
         content.addView(t);
+        final TextView status = new TextView(this);
+        status.setTextSize(18); status.setTextColor(0xFFFFFFFF); status.setGravity(Gravity.CENTER);
+        Ui.add(content, status, 16);
         TextView back = new TextView(this);
-        back.setText("KEMBALI KE BERANDA");
         back.setTextSize(18); back.setTextColor(0xFFFFFFFF); back.setGravity(Gravity.CENTER);
         back.setPadding(dp(16), dp(16), dp(16), dp(16));
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
@@ -368,6 +369,19 @@ HOMEPAGE = '''private void buildHome(LinearLayout content) {
         back.setBackground(bg);
         back.setOnClickListener(v -> finish());
         Ui.add(content, back, 16);
+        new Runnable() {
+            @Override public void run() {
+                MainActivity m = MainActivity.this;
+                t.setText("DBSZ GARONG BETA\\n" + GarongHome.tr(m, 18) + ": Kucing Orange");
+                back.setText(GarongHome.tr(m, 19));
+                String ok = "\u2713 " + GarongHome.tr(m, 20), no = "\u2717 " + GarongHome.tr(m, 21);
+                String state = dev.peanuts.ui.LibrarySettings.firmwareState();
+                String fw = state != null ? (state.startsWith("Reading") ? GarongHome.tr(m, 22) : "\u2717 " + state)
+                        : dev.peanuts.PeanutsPrefs.hasFonts(m) ? ok : no;
+                status.setText("prod.keys: " + (dev.peanuts.PeanutsPrefs.hasKeys(m) ? ok : no) + "\\nFirmware: " + fw);
+                status.postDelayed(this, 500);
+            }
+        }.run();
         Ondevice.attach(this, content, content.getChildCount());
         fixGap(content, Ui.GAP);
         refresh();
@@ -451,7 +465,24 @@ UIJ = r'''// kata: en, id, es, pt, ar, th
         {"GPU DRIVER","DRIVER GPU","DRIVER GPU","DRIVER GPU","تعريف GPU","ไดรเวอร์ GPU"},
         {"FILE ACCESS","AKSES FILE","ACCESO A ARCHIVOS","ACESSO A ARQUIVOS","الوصول للملفات","สิทธิ์ไฟล์"},
         {"SOUND","SUARA","SONIDO","SOM","الصوت","เสียง"},
-        {"OFF","MATI","NO","DESLIGADO","إيقاف","ปิด"}};
+        {"OFF","MATI","NO","DESLIGADO","إيقاف","ปิด"},
+        {"Creator","Pembuat","Creador","Criador","المطوّر","ผู้สร้าง"},
+        {"BACK TO HOME","KEMBALI KE BERANDA","VOLVER AL INICIO","VOLTAR AO INÍCIO","العودة إلى الرئيسية","กลับหน้าแรก"},
+        {"File loaded","File termuat","Archivo cargado","Arquivo carregado","تم تحميل الملف","โหลดไฟล์แล้ว"},
+        {"Not loaded","Belum dimuat","No cargado","Não carregado","لم يتم التحميل","ยังไม่ได้โหลด"},
+        {"Reading…","Sedang dibaca…","Leyendo…","Lendo…","جارٍ القراءة…","กำลังอ่าน…"},
+        {"MODE","MODE","MODO","MODO","الوضع","โหมด"},
+        {"SAFE","AMAN","SEGURO","SEGURO","آمن","ปลอดภัย"},
+        {"MAXIMUM","MAKSIMAL","MÁXIMO","MÁXIMO","أقصى","สูงสุด"},
+        {"LOAD PROD.KEYS","MUAT PROD.KEYS","CARGAR PROD.KEYS","CARREGAR PROD.KEYS","تحميل PROD.KEYS","โหลด PROD.KEYS"},
+        {"LOAD FIRMWARE","MUAT FIRMWARE","CARGAR FIRMWARE","CARREGAR FIRMWARE","تحميل البرنامج الثابت","โหลดเฟิร์มแวร์"},
+        {"Unofficial modified version, 2027. Based on","Versi modifikasi tidak resmi, 2027. Berbasis","Versión modificada no oficial, 2027. Basada en","Versão modificada não oficial, 2027. Baseada em","نسخة معدلة غير رسمية، 2027. مبنية على","เวอร์ชันดัดแปลงอย่างไม่เป็นทางการ 2027 พัฒนาจาก"},
+        {"Add the game first in Game / Save.","Tambahkan game dulu lewat Game / Save.","Primero añade el juego en Juego / Partida.","Primeiro adicione o jogo em Jogo / Save.","أضف اللعبة أولاً من اللعبة / الحفظ.","เพิ่มเกมก่อนที่ เกม / เซฟ"},
+        {"Pick your prod.keys","Pilih prod.keys","Elige tu prod.keys","Escolha seu prod.keys","اختر ملف prod.keys","เลือกไฟล์ prod.keys"},
+        {"SCREEN","LAYAR","PANTALLA","TELA","الشاشة","หน้าจอ"},
+        {"FIT","PAS","AJUSTAR","AJUSTAR","ملاءمة","พอดี"},
+        {"STRETCH","PENUH","ESTIRAR","ESTICAR","تمديد","เต็มจอ"}};
+    static String tr(android.content.Context c, int i) { return W[i][Prefs.of(c).getInt("garong_lang", 0)]; }
     static final String[] FLAGS = {"🇬🇧 EN","🇮🇩 ID","🇪🇸 ES","🇧🇷 BR","🇸🇦 AR","🇹🇭 TH"};
     private android.media.MediaPlayer mp;
     private int videoAt;
@@ -515,7 +546,7 @@ UIJ = r'''// kata: en, id, es, pt, ar, th
         button(nav, t(1), SLATE, tab == 1, () -> { tab = 1; draw(); });
         button(nav, t(2), SLATE, tab == 2, () -> { tab = 2; draw(); });
         button(nav, t(3), SLATE, false, () -> new AlertDialog.Builder(this).setTitle(t(3))
-                .setMessage("DBSZ Garong Beta - Garong Orange (unofficial, 2027).\n\nPeanuts Native (igawa6), Banana Native (Wick3dPhant0m).\nGPL-3.0-or-later; NOTICE.\ngithub.com/redmi6kerja-code/peanuts-native")
+                .setMessage("DBSZ Garong Beta - Garong Orange\n" + t(18) + ": Kucing Orange\n\n" + t(28) + ":\nPeanuts Native (igawa6), Banana Native (Wick3dPhant0m).\nGPL-3.0-or-later; NOTICE.\ngithub.com/redmi6kerja-code/peanuts-native")
                 .setPositiveButton("OK", null).show());
 
         LinearLayout mid = column(root, 5);
@@ -536,24 +567,37 @@ UIJ = r'''// kata: en, id, es, pt, ar, th
             button(fps, "30 FPS", SLATE, thirty, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(-2)); draw(); });
             button(fps, "60 FPS", SLATE, !thirty, () -> { Prefs.fpsCap(this, ID, Integer.valueOf(60)); draw(); });
             boolean safe = Prefs.ramSaver(this, ID);
-            LinearLayout mode = card(mid, "MODE");
-            button(mode, "SAFE", SLATE, safe, () -> { Prefs.ramSaver(this, ID, true); Prefs.fpsCap(this, ID, Integer.valueOf(-2)); ResScale.set(this, ID, 2); draw(); });
-            button(mode, "MAXIMUM", SLATE, !safe, () -> { Prefs.ramSaver(this, ID, false); Prefs.fpsCap(this, ID, Integer.valueOf(60)); draw(); });
+            LinearLayout mode = card(mid, t(23));
+            button(mode, t(24), SLATE, safe, () -> { Prefs.ramSaver(this, ID, true); Prefs.fpsCap(this, ID, Integer.valueOf(-2)); ResScale.set(this, ID, 2); draw(); });
+            button(mode, t(25), SLATE, !safe, () -> { Prefs.ramSaver(this, ID, false); Prefs.fpsCap(this, ID, Integer.valueOf(60)); draw(); });
             String key = Prefs.gameKey("fg_choice", ID);
             int fg = Prefs.of(this).getInt(key, 0);
-            LinearLayout gen = card(mid, "FRAME GEN (≤120)");
+            LinearLayout pair = new LinearLayout(this);
+            mid.addView(pair, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout gen = card(pair, "FRAME GEN (≤120)");
             button(gen, t(17), SLATE, fg == 0, () -> { Prefs.of(this).edit().putInt(key, 0).apply(); draw(); });
             button(gen, "ZeroFG", SLATE, fg == 1, () -> { Prefs.of(this).edit().putInt(key, 1).apply(); draw(); });
+            boolean wide = Prefs.stretch(this, ID);
+            LinearLayout screen = card(pair, t(31));
+            button(screen, t(32), SLATE, !wide, () -> { Prefs.stretch(this, ID, false); draw(); });
+            button(screen, t(33), SLATE, wide, () -> { Prefs.stretch(this, ID, true); draw(); });
+            for (LinearLayout r : new LinearLayout[]{gen, screen}) {   // dua kartu berdampingan
+                LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
+                half.setMargins(dp(2), dp(4), dp(2), dp(4));
+                ((android.view.View) r.getParent()).setLayoutParams(half);
+            }
         } else if (tab == 1) {
-            String[] act = {"add", "build", "save_backup", "save_restore", "import", "export"};
-            for (int i = 0; i < act.length; i++) { String a = act[i]; button(mid, t(7 + i), SLATE, false, () -> main(a)); }
+            String[] act = {"add", "save_backup", "save_restore", "import", "export"};
+            int[] word = {7, 9, 10, 11, 12};
+            for (int i = 0; i < act.length; i++) { String a = act[i]; button(mid, t(word[i]), SLATE, false, () -> main(a)); }
         } else {
             button(mid, t(13), SLATE, false, () -> startActivity(new Intent(this, TouchPage.class)));
             button(mid, t(14), SLATE, false, () -> startActivity(new Intent(this, dev.peanuts.ui.DriverActivity.class)));
             button(mid, t(15), SLATE, false, () -> startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                     android.net.Uri.parse("package:" + getPackageName()))));
-            button(mid, "LOAD PROD.KEYS", SLATE, false, () -> main("keys"));
-            button(mid, "LOAD FIRMWARE", SLATE, false, () -> main("firmware"));
+            boolean hasKeys = dev.peanuts.PeanutsPrefs.hasKeys(this), hasFw = dev.peanuts.PeanutsPrefs.hasFonts(this);
+            button(mid, t(26) + (hasKeys ? "  \u2713 " + t(20) : ""), SLATE, false, () -> main("keys"));
+            button(mid, t(27) + (hasFw ? "  \u2713 " + t(20) : ""), SLATE, false, () -> main("firmware"));
         }
 
         LinearLayout side = column(root, 3.4f);
@@ -593,3 +637,28 @@ if n != 1:
     raise SystemExit('draw() tidak ditemukan')
 H.write_text(src, encoding='utf-8')
 print('Tampilan baru: selesai')
+
+# 20. Teks log di bawah layar saat main dimatikan (log tetap tersimpan di file; tetap tampil kalau game gagal)
+TC = J / 'TouchControls.java'
+sub(TC, 'static boolean showLog(Context c) { return Prefs.open(c, "touch_controls").getBoolean("log", false); }',
+    'static boolean showLog(Context c) { return false; }')
+SD = J / 'SidePanel.java'
+txt = SD.read_text(encoding='utf-8')
+txt, n = re.subn(r'\n[ \t]*k\.toggle\(0, "log", "Log over the game",.*?\);', '', txt, count=1)
+if n != 1:
+    raise SystemExit('Sakelar log tidak ditemukan')
+SD.write_text(txt, encoding='utf-8')
+
+# 21. Default gambar: rentangkan ke layar lebar (pilihan Fit yang sudah disimpan tetap dipakai)
+sub(PR, 'getBoolean(gameKey("stretch", titleId), false)', 'getBoolean(gameKey("stretch", titleId), true)')
+print('Log dimatikan, layar direntangkan: selesai')
+
+# 22. Versi Beta 0.2 (naikkan VERSI_KODE tiap rilis baru)
+VERSI, VERSI_KODE = '0.2', 2
+sub(G, 'versionCode nxVersionCode', f'versionCode {VERSI_KODE}')
+sub(G, 'versionName nxVersion', f"versionName '{VERSI}-beta'")
+sub(G, '"DBSZ-Garong-Beta.apk"', f'"DBSZ-Garong-Beta-{VERSI}.apk"')
+sub(H, 'text("DBSZ BETA", 30,', f'text("DBSZ BETA {VERSI}", 30,')
+sub(H, '"DBSZ Garong Beta - Garong Orange\\n"', f'"DBSZ Garong Beta {VERSI} - Garong Orange\\n"')
+sub(MA, 't.setText("DBSZ GARONG BETA\\n"', f't.setText("DBSZ GARONG BETA {VERSI}\\n"')
+print('Versi Beta', VERSI, ': selesai')
