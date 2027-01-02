@@ -74,12 +74,16 @@ jobs:
             -PnxLabel="DB Sparking Zero" \
             -PnxPackStage="$RUNNER_TEMP/work/stage"
 
-      - name: Pastikan APK memakai kunci tetap
+      - name: Tanda tangani APK dengan kunci tetap
         run: |
-          WANT=$(keytool -exportcert -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          KS="$HOME/.android/debug.keystore"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          WANT=$(keytool -exportcert -keystore "$KS" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
           for apk in app/out/*.apk; do
-            "$APKSIGNER" verify --print-certs "$apk" | grep -i "$WANT" || { echo "::error::APK tidak ditandatangani kunci tetap"; exit 1; }
+            "$APKSIGNER" sign --ks "$KS" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false "$apk"
+            CERTS=$("$APKSIGNER" verify --print-certs "$apk")
+            echo "$CERTS"
+            echo "$CERTS" | grep -qi "$WANT" || { echo "::error::Tanda tangan tidak cocok, harusnya $WANT"; exit 1; }
           done
 
       - uses: actions/upload-artifact@v4
